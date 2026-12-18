@@ -92,7 +92,7 @@ for(let i=0;i<14;i++){
   im.onerror=()=>div.textContent="P"+(i+1);chars.push(it);g.appendChild(div);
 }
 
-const hit=(o,dir,dmg)=>{if(o.hp>0){const gr=o.st==="guard";o.hp=Math.max(0,o.hp-(gr?Math.ceil(dmg*.2):dmg));o.vx=dir*(gr?5:10);if(!gr){o.st="hit";o.t=14;}o.sp=Math.min(100,o.sp+10);}};
+const hit=(o,dir,dmg)=>{if(o.hp>0){const gr=o.st==="guard",d=Math.ceil(dmg/3);o.hp=Math.max(0,o.hp-(gr?Math.ceil(d*.2):d));o.vx=dir*(gr?5:10);if(!gr){o.st="hit";o.t=14;}o.sp=Math.min(100,o.sp+10);}};
 
 class F{
   constructor(x,cpu){this.sx=x;this.cpu=cpu;this.reset(0);}
