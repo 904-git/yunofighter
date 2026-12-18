@@ -117,9 +117,10 @@ class F{
     this.x=Math.max(20,Math.min(685,this.x));if(state!=="playing")return;
     if(this.st==="roll"&&!this.rh&&Math.abs(this.x-opp.x)<85&&Math.abs(this.y-opp.y)<105){this.rh=1;hit(opp,this.dir,28);}
     if(this.t>0&&--this.t===0){this.st="idle";this.vx=0;}
+
     if(this.cpu&&this.st==="idle"){
       const d=Math.abs(opp.x-this.x);
-      if((opp.st==="atk"||opp.st==="roll")&&d<140&&Math.random()<.08)this.act("guard",opp);
+      if((opp.st==="atk"||opp.st==="roll")&&d<160&&Math.random()<.35)this.act("guard",opp);
       else if(this.sp>=100&&Math.random()<.05)this.act("sp",opp);
       else if(d>105)this.vx=this.dir*3.5;
       else{this.vx=0;if(Math.random()<.06)this.act("atk",opp);else if(Math.random()<.01&&this.y===G-this.h)this.vy=-13;}
