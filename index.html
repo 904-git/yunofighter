@@ -25,7 +25,6 @@ button:active{background:#e67e22}
 #go{padding:8px 28px;font-size:16px;background:#e67e22}
 .pad{display:-webkit-flex;display:flex;margin-top:4px;-webkit-justify-content:center;justify-content:center;-webkit-flex-shrink:0;flex-shrink:0}
 </style>
-<title>YuNo♥Fighter</title>
 </head>
 <body>
 <div id="st">
@@ -58,7 +57,6 @@ function rRect(x,y,w,h,r){
   ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill();ctx.stroke();
 }
 
-// 元の透過情報を尊重し、不透明画像のみ四隅の純白背景を除去
 function toSprite(im){
   const v=document.createElement("canvas"),x=v.getContext("2d"),W=im.naturalWidth||im.width,H=im.naturalHeight||im.height;
   v.width=W;v.height=H;x.drawImage(im,0,0);
@@ -96,10 +94,10 @@ const hit=(o,dir,dmg)=>{if(o.hp>0){const gr=o.st==="guard",d=Math.ceil(dmg/3);o.
 
 class F{
   constructor(x,cpu){this.sx=x;this.cpu=cpu;this.reset(0);}
-  reset(idx){Object.assign(this,{x:this.sx,y:G-155,w:95,h:155,vx:0,vy:0,hp:100,sp:0,dir:this.cpu?-1:1,st:"idle",t:0,idx,rh:0});}
+  reset(idx){Object.assign(this,{x:this.sx,y:G-155,w:95,h:155,vx:0,vy:0,hp:100,sp:0,dir:this.cpu?-1:1,st:"idle",t:0,idx,rh:0,aiT:0});}
   act(tp,opp){
     if(state!=="playing"||this.st!=="idle"||(tp==="sp"&&this.sp<100))return;
-    this.st=tp;this.t=18;this.vx=0;if(tp==="guard")return;
+    this.st=tp;this.t=(this.cpu&&tp==="guard")?36:18;this.vx=0;if(tp==="guard")return;
     if(tp==="sp"){
       this.sp=0;this.rh=0;const d=SP[this.idx];
       if(d[0]==="r"){this.st="roll";this.t=38;this.vx=this.dir*13;}
@@ -117,16 +115,27 @@ class F{
     this.x=Math.max(20,Math.min(685,this.x));if(state!=="playing")return;
     if(this.st==="roll"&&!this.rh&&Math.abs(this.x-opp.x)<85&&Math.abs(this.y-opp.y)<105){this.rh=1;hit(opp,this.dir,28);}
     if(this.t>0&&--this.t===0){this.st="idle";this.vx=0;}
-
+    // 激しく動くCPU AI（高速ダッシュ・前後ステップ・頻繁なジャンプ・鉄壁ガード）
     if(this.cpu&&this.st==="idle"){
-      const d=Math.abs(opp.x-this.x);
-      if((opp.st==="atk"||opp.st==="roll")&&d<160&&Math.random()<.35)this.act("guard",opp);
-      else if(this.sp>=100&&Math.random()<.05)this.act("sp",opp);
-      else if(d>105)this.vx=this.dir*3.5;
-      else{this.vx=0;if(Math.random()<.06)this.act("atk",opp);else if(Math.random()<.05&&this.y===G-this.h)this.vy=-13;}
+      const d=Math.abs(opp.x-this.x),gnd=this.y===G-this.h,pIncoming=projs.some(p=>p.own===opp&&Math.abs(p.x-this.x)<180);
+      if((opp.st==="atk"||opp.st==="roll"||pIncoming)&&d<170&&Math.random()<.28)this.act("guard",opp);
+      else if(this.sp>=100&&Math.random()<.25)this.act("sp",opp);
+      else{
+        if(--this.aiT<=0){
+          this.aiT=10+Math.random()*14|0;
+          const r=Math.random();
+          if(d>130)this.vx=this.dir*(r<.2?-4:6.2); // 高速接近＆フェイント後退
+          else this.vx=r<.45?this.dir*5.5:r<.8?-this.dir*5.5:0; // 近距離での激しい前後ステップ
+          if(gnd&&Math.random()<.35)this.vy=-13.5; // 高頻度ジャンプ
+        }
+        if(d<115&&Math.random()<.16)this.act("atk",opp); // 空中・地上問わず積極的にパンチ
+      }
     }
   }
-  draw(){
+
+
+
+draw(){
     const ch=chars[this.idx],cx=this.x+this.w/2,by=this.y+this.h;ctx.save();
     if(this.st==="roll"){ctx.translate(cx,by-this.h/2);ctx.rotate((38-this.t)*.35*this.dir);ctx.translate(0,this.h/2);}else ctx.translate(cx,by);
     if(this.st==="hit")ctx.globalAlpha=.5;
@@ -156,17 +165,21 @@ function start(){
 }
 const toSelect=()=>{if(state==="end"&&!endDelay)openSelect();};
 tov.onclick=openSelect;$("go").onclick=start;c.ontouchstart=c.onmousedown=e=>{e.preventDefault();toSelect();};
+
 const jump=()=>{if(state==="playing"&&p1.y===G-p1.h&&p1.st==="idle")p1.vy=-13;};
 onkeydown=e=>{keys[e.code]=1;if(e.code==="KeyW")jump();if(e.code==="KeyS")p1.act("guard",cpu);if(e.code==="KeyJ"||e.code==="Space")p1.act("atk",cpu);if(e.code==="KeyK")p1.act("sp",cpu);if(e.code==="Enter")state==="logo"?openSelect():state==="title"?start():toSelect();};
 onkeyup=e=>keys[e.code]=0;
 [["L","KeyA"],["R","KeyD"]].forEach(([id,k])=>{const b=$(id);b.ontouchstart=b.onmousedown=e=>{e.preventDefault();keys[k]=1;};b.ontouchend=b.ontouchcancel=b.onmouseup=b.onmouseleave=()=>keys[k]=0;});
 [["J",jump],["G",()=>p1.act("guard",cpu)],["A",()=>p1.act("atk",cpu)],["S",()=>p1.act("sp",cpu)]].forEach(([id,fn])=>$(id).ontouchstart=$(id).onmousedown=e=>{e.preventDefault();fn();});
+
 const txt=(t,sz,col,y=200,x=400)=>{ctx.font="bold "+sz+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=sz>24?8:4;ctx.strokeStyle="#000";ctx.strokeText(t,x,y);ctx.fillStyle=col;ctx.fillText(t,x,y);};
+
 (function loop(){
   if(curBg){ctx.drawImage(curBg,0,0,800,400);ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(0,G,800,55);}
   else{const gr=ctx.createLinearGradient(0,0,0,G);gr.addColorStop(0,th[0]);gr.addColorStop(1,th[1]);ctx.fillStyle=gr;ctx.fillRect(0,0,800,G);ctx.fillStyle=th[2];ctx.fillRect(0,G,800,55);}
   if(p1.st!=="roll")p1.vx=(state==="playing"&&p1.st==="idle")?(keys.KeyA?-4.5:keys.KeyD?4.5:0):0;
   p1.upd(cpu);cpu.upd(p1);p1.draw();cpu.draw();
+
   projs=projs.filter(p=>{
     if(state==="playing")p.x+=p.vx;p.a+=.2;
     const opp=p.own===p1?cpu:p1,[tp,v,col]=p.def;
@@ -178,6 +191,7 @@ const txt=(t,sz,col,y=200,x=400)=>{ctx.font="bold "+sz+"px sans-serif";ctx.textA
     else{if(p.dir<0)ctx.scale(-1,1);ctx.fillStyle="#fff";ctx.strokeStyle="#222";ctx.lineWidth=3;[-14,14].forEach(y=>{ctx.beginPath();ctx.moveTo(-18,y-11);ctx.lineTo(28,y);ctx.lineTo(-18,y+11);ctx.closePath();ctx.fill();ctx.stroke();});}
     ctx.restore();return p.x>-80&&p.x<880;
   });
+
   const p1w=Math.max(0,p1.hp)*3,cpuw=Math.max(0,cpu.hp)*3;
   ctx.fillStyle="#222";ctx.fillRect(30,22,300,24);ctx.fillRect(470,22,300,24);ctx.fillRect(30,50,200,10);ctx.fillRect(570,50,200,10);
   ctx.fillStyle=p1.hp>25?"#2ecc71":"#e74c3c";ctx.fillRect(330-p1w,22,p1w,24);
@@ -185,7 +199,9 @@ const txt=(t,sz,col,y=200,x=400)=>{ctx.font="bold "+sz+"px sans-serif";ctx.textA
   ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.strokeRect(30,22,300,24);ctx.strokeRect(470,22,300,24);
   ctx.fillStyle=p1.sp>=100?"#f1c40f":"#3498db";ctx.fillRect(30,50,p1.sp*2,10);
   ctx.fillStyle=cpu.sp>=100?"#f1c40f":"#3498db";ctx.fillRect(570,50,cpu.sp*2,10);
-  txt("YOU  "+p1.hp+" / 100",16,"#fff",34,180);txt("CPU  "+cpu.hp+" / 100",16,"#fff",34,620);
+  txt("YOU  "+p1.hp+" / 100",16,"#fff",34,180);
+  txt("CPU  "+cpu.hp+" / 100",16,"#fff",34,620);
+
   if(state==="cd"&&cd)txt(cd,96,"#f1c40f");
   if(ft>0){ft--;txt("FIGHT!",84,"#e74c3c");}
   if(state==="playing"&&(p1.hp<=0||cpu.hp<=0)){state="end";endDelay=35;}
@@ -198,9 +214,6 @@ const txt=(t,sz,col,y=200,x=400)=>{ctx.font="bold "+sz+"px sans-serif";ctx.textA
   }
   requestAnimationFrame(loop);
 })();
-
-
-
 
 
 </script>
